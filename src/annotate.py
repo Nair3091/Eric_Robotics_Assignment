@@ -1,4 +1,3 @@
-"""Run the detector on images and draw 'Class, X.Xm' on each box."""
 import argparse
 import json
 from pathlib import Path

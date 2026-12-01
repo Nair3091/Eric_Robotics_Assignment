@@ -1,4 +1,3 @@
-"""Download COCO stop-sign images and write YOLO labels (class 2 = stop_sign)."""
 import argparse
 import json
 import random

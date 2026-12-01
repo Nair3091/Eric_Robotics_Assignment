@@ -1,4 +1,3 @@
-"""Stack 'before' and 'after' annotated images side by side with a caption bar."""
 import argparse
 from pathlib import Path
 

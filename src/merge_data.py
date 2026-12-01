@@ -1,5 +1,3 @@
-"""Merge data/coco_stop + data/nuimages_yolo into data/merged and write configs/data.yaml.
-Class ids: 0 cone, 1 barrier, 2 stop_sign. Safe to re-run (rebuilds data/merged)."""
 import os
 import random
 import shutil

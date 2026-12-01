@@ -1,9 +1,3 @@
-"""Convert nuImages (cone, barrier) to YOLO labels + save per-image camera intrinsics.
-
-Classes: 0 cone, 1 barrier, 2 stop_sign (stop_sign comes from COCO).
-Uses the official nuImages split: v1.0-train -> train, v1.0-val -> val.
-Only images that contain at least one cone/barrier are copied.
-"""
 import argparse
 import json
 import shutil

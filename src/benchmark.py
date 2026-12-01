@@ -1,5 +1,3 @@
-"""FPS benchmark, batch 1, end to end (preprocess + inference + NMS) on nuImages val frames.
-Appends one row to results/benchmark.csv."""
 import argparse
 import csv
 import time

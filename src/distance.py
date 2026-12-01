@@ -1,4 +1,3 @@
-"""Pinhole distance estimation. Assumes a roughly level camera."""
 import math
 from dataclasses import dataclass
 

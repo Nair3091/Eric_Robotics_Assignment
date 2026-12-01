@@ -1,7 +1,6 @@
 # Cone / Barrier / Stop-Sign Detection with Distance Estimation
 
-YOLOv8 detector fine-tuned on nuImages + COCO, monocular distance from pinhole geometry,
-and a CPU/GPU comparison of ways to run it on limited hardware.
+YOLOv8 detector finetuned on NUImages and COCO dataset, ran on CPU AND GPU for benchmarking and comparision.
 
 ![Annotated detections (left: YOLOv8s FP32, right: YOLOv8s INT8)](results/examples/nu_n013-2018-08-02-15-07-28+0800__CAM_BACK_RIGHT__1533194062178054.jpg)
 
@@ -14,10 +13,9 @@ and a CPU/GPU comparison of ways to run it on limited hardware.
 - **Extras:** disparity-depth derivation, and Lucas-Kanade cone tracking on sweep frames.
 
 ## 1. Data
-
-BDD100K cannot be used alone: its detection labels have no cone or barrier class, and stop
-signs are lumped into "traffic sign". Sources (merged to `0 cone`, `1 barrier`, `2 stop_sign`):
-
+- BD100K does not contain cone/barrier classes. 
+- Signs are lumped into "traffic sign". Sources (merged to `0 cone`, `1 barrier`, `2 stop_sign`):
+### To overcome these issues I used:
 - **nuImages**: `trafficcone` and `barrier`, official train/val split, randomly capped to
   8,000 train and 1,500 val images. Provides per-camera intrinsics.
 - **COCO 2017**: `stop sign` images.
@@ -29,19 +27,17 @@ Limitations:
 - **Label noise:** nuImages does not label stop signs and COCO does not label cones or
   barriers, so each source teaches the model that the other's classes are background.
 - **Imbalance:** stop signs are 3.5% of training boxes (1,794 of 51,629).
-- **Stop-sign validation is COCO-only** (219 images), so it does not measure driving scenes.
 
 ## 2. Detection
 
-Ultralytics YOLOv8 (COCO-pretrained), fine-tuned 30 epochs at 640 px, batch 16, RTX 3070 Ti.
+YOLOv8 (COCO-pretrained), fine-tuned 30 epochs:
 
 | Model | Params | GFLOPs | mAP50 | mAP50-95 |
 |---|---|---|---|---|
 | YOLOv8s | 11.1M | 28.4 | 0.792 | 0.540 |
 | YOLOv8n | 3.1M | 8.6 | 0.750 | 0.503 |
 
-YOLOv8s per class (mAP50): cone 0.800, barrier 0.732, stop sign 0.843. Benchmark rows below
-are re-validated at batch 1 and differ by up to 0.001.
+YOLOv8s per class (mAP50): cone 0.800, barrier 0.732, stop sign 0.843.
 
 ## 3. Distance estimation
 
@@ -80,35 +76,37 @@ AVX-512/VNNI). GPU: RTX 3070 Ti Laptop. `s` = YOLOv8s, `n` = YOLOv8n.
 | s_onnx_int8_cpu_v2 | CPU | 59.69 | 16.8 | 0.782 | 0.528 |
 
 - **Lighter backbone helps on CPU:** `n` is 2.05x faster than `s` for 0.041 lower mAP50.
-- **GPU:** FP16 and `n` gave no speedup at batch 1 (about 134 to 142 FPS); likely limited by
-  per-frame overhead, not arithmetic (not profiled).
+- **GPU:** FP16 and `n` gave no speedup at batch 1 (about 134 to 142 FPS).
 - **ONNX Runtime was slower than PyTorch on this CPU** (16.2 vs 23.4 FPS).
 - **INT8** (ONNX Runtime static quantization, 200 train images for calibration): mAP50 0.793
-  to 0.782, only 1.04x faster than ONNX FP32. A CPU without VNNI is a plausible reason.
+  to 0.782, only 1.04x faster than ONNX FP32. 
   Annotated distances differed by about 0.3 m between INT8 and FP32 on sample frames.
-- **Quantization pitfall:** the first INT8 model scored mAP 0.000 (not in the table). The
-  output tensor joins boxes (0 to 640) and class scores (0 to 1), so one scale rounded every
-  score to zero. Keeping the head's decoding tail (24 nodes) in FP32 fixed it.
-- **Pruning** (global unstructured L1, 30% of conv weights, no fine-tuning): mAP unchanged
-  but no speedup (133.8 vs 141.6 FPS GPU, 22.3 vs 23.4 CPU): zeros are stored densely, so the
-  same multiplications run. Real gains need structured pruning or sparse kernels.
+- **Quantization pitfall:** my first INT8 model scored mAP 0.000 (not in the table). The
+output tensor holds both box coordinates (0 to 640) and class scores (0 to 1). One shared
+scale was used for both, so every score got rounded to zero. Keeping the last 24 nodes of
+the head in FP32 fixed it.
+- **Pruning** (global unstructured L1, 30% of conv weights, no fine-tuning): accuracy stayed
+the same, but speed didn't improve (133.8 vs 141.6 FPS GPU, 22.3 vs 23.4 CPU). The pruned
+weights are just set to zero, and the model still multiplies by them. A real speedup
+would need structured pruning or sparse kernels.
 
 ## 5. Extra credit
 
-**Disparity-depth relation.** For rectified cameras with focal length f (px) and baseline B,
+- **Disparity-depth relation.** For rectified cameras with focal length f (px) and baseline B,
 a point projects to `x_left = f*X/Z` and `x_right = f*(X-B)/Z`, so disparity
 `d = x_left - x_right = f*B/Z` and `Z = f*B/d`. Example: f = 1000 px, B = 0.12 m, d = 24 px
 gives Z = 1000 * 0.12 / 24 = 5.0 m. Depth error is `Z^2 / (f*B)` per pixel of disparity
 (25 / 120 = 0.21 m at Z = 5 m), growing with Z squared. Derivation only: nuImages has no
 calibrated stereo pairs as far as I know.
 
-**Optical flow tracking.** OpenCV pyramidal Lucas-Kanade (31 px window, 4 levels, forward-
-backward check) on unlabeled nuImages sweep frames 0.5 s apart. Corner points inside each
-cone box detected by YOLOv8s are tracked to the next frame and the box is shifted by the
-median displacement. On 10 consecutive pairs from one scene, 46 cones were detected, 31
-tracked, and 24 of those 31 (77%) overlapped a next-frame detection (IoU of at least 0.3;
-median IoU 0.73, median flow 28.5 px). This measures agreement with the detector, not
-ground-truth accuracy, and only one scene was tested.
+- **Optical flow tracking.** I used OpenCV's Lucas-Kanade optical flow (31 px window, 4 pyramid levels, forward-
+backward check) on unlabeled nuImages sweep frames taken 0.5 s apart. For each cone that
+YOLOv8s detects, I pick corner points inside its box and follow them into the next frame.
+The box then moves by the median of those points' movement. Across 10 consecutive frame
+pairs from one scene, 46 cones were detected and 31 could be tracked. Of those 31, 24 (77%)
+lined up with a detection in the next frame (IoU of at least 0.3; median IoU 0.73, median
+movement 28.5 px). This only shows that tracking agrees with the detector, not that it
+matches the true positions, and it was tested on just one scene.
 
 ![Cone tracking: orange = detections in next frame, green = tracked box](results/optical_flow/n008-2018-09-18-14-18-33-0400__CAM_FRONT__pair00.jpg)
 ![Cone tracking, second pair](results/optical_flow/n008-2018-09-18-14-18-33-0400__CAM_FRONT__pair06.jpg)

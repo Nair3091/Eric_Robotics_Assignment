@@ -1,5 +1,3 @@
-"""Global unstructured L1 pruning of a trained YOLO .pt (detection head left untouched).
-Weights are zeroed but stored dense, so expect little or no speedup."""
 import argparse
 
 import torch.nn as nn

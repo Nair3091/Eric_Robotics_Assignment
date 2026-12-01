@@ -1,4 +1,3 @@
-"""Group nuImages sweeps by (log, camera) and report the time gaps between frames."""
 import statistics
 from collections import defaultdict
 from pathlib import Path

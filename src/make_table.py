@@ -1,4 +1,3 @@
-"""Turn results/benchmark.csv into a markdown table (results/benchmark.md)."""
 import csv
 from pathlib import Path
 

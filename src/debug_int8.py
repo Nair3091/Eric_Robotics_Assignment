@@ -1,4 +1,3 @@
-"""Compare raw outputs of FP32 vs INT8 ONNX on one val image, and list the graph tail."""
 import sys
 from pathlib import Path
 

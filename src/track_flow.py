@@ -1,4 +1,3 @@
-"""Lucas-Kanade tracking of detected cones across consecutive nuImages sweep frames."""
 import argparse
 from collections import defaultdict
 from pathlib import Path

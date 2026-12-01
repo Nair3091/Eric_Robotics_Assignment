@@ -1,4 +1,3 @@
-"""Draw ground-truth YOLO boxes on random merged train images to eyeball label quality."""
 import random
 from pathlib import Path
 

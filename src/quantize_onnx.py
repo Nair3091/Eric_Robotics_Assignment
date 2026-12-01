@@ -1,6 +1,3 @@
-"""Static INT8 quantization of an exported YOLO ONNX model with ONNX Runtime.
-The detection head's decoding tail (box decode + Concat of boxes and class scores)
-is excluded and stays FP32, because boxes (0-640) and scores (0-1) share one tensor."""
 import argparse
 import random
 from pathlib import Path
