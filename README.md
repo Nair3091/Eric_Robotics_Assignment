@@ -124,7 +124,33 @@ Findings:
   multiplications still run and the parameter count stays at 11.1M. A real speedup would
   need structured pruning or sparse kernels.
 
-Not done: the extra-credit items (epipolar geometry, homography, optical flow).
+## Extra credit: disparity-depth relation (epipolar geometry)
+
+Two identical, rectified cameras with focal length f (pixels), separated by baseline B along
+the x axis. A point (X, Y, Z) in the left camera frame projects to
+
+    x_left  = f * X / Z
+    x_right = f * (X - B) / Z
+
+The disparity is the difference:
+
+    d = x_left - x_right = f * B / Z      so      Z = f * B / d
+
+Rectification makes the epipolar lines horizontal, so matching a point only needs a search
+along the same image row. Without rectification the constraint is x_right^T F x_left = 0,
+with F the fundamental matrix.
+
+Example: f = 1000 px, B = 0.12 m, d = 24 px gives Z = 1000 * 0.12 / 24 = 5.0 m.
+
+Depth error from a disparity error: |dZ/dd| = f * B / d^2 = Z^2 / (f * B). At Z = 5 m with
+f * B = 120 this is 25 / 120 = 0.21 m per pixel of disparity, and it grows with Z squared,
+so stereo is accurate up close and poor far away.
+
+Not run on data: nuImages provides single-camera images (as far as I know, no calibrated
+stereo pairs), so this is a derivation only. The monocular pinhole method in section 3 is
+what the pipeline uses.
+
+Not done: the extra-credit items (homography, optical flow).
 
 ## 5. Reproduce
 
