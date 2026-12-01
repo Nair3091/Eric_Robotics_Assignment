@@ -120,8 +120,7 @@ Not done: homography.
 
 ## 7. Reproduce
 
-Python 3.12 venv, repo root: `uv pip install -r requirements.txt` (pins CUDA 13 libraries for
-torch on Linux with an NVIDIA GPU; elsewhere install torch for your platform first).
+Python 3.12 venv, repo root: `uv pip install -r requirements.txt`
 
     python src/prepare_coco_stop.py --max-train 0
     python src/prepare_nuimages.py      # nuImages metadata/samples folders, see --help
