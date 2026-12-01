@@ -150,7 +150,28 @@ Not run on data: nuImages provides single-camera images (as far as I know, no ca
 stereo pairs), so this is a derivation only. The monocular pinhole method in section 3 is
 what the pipeline uses.
 
-Not done: the extra-credit items (homography, optical flow).
+## Extra credit: optical flow tracking of cones
+
+Lucas-Kanade (OpenCV pyramidal LK, 31 px window, 4 pyramid levels) on consecutive
+nuImages sweep frames, which are unlabeled but 0.5 s apart (checked from file timestamps).
+For each cone detected by YOLOv8s in frame t, corner points inside its box are tracked to
+frame t+1, points failing a forward-backward check (error above 2 px) are dropped, and the
+box is shifted by the median point displacement. It is shifted only, not rescaled.
+
+Result on 10 consecutive pairs from one scene (log n008-2018-09-18-14-18-33-0400, CAM_FRONT,
+chosen automatically as the group with the most detections in its first frame):
+46 cones detected in the first frames, 31 tracked, and 24 of those 31 (77%) overlap a
+detection in the next frame (IoU 0.3 or more; median IoU of matches 0.73). Median flow was
+28.5 px per 0.5 s.
+
+Caveats: "matched" measures agreement with the detector, not accuracy against ground truth,
+since sweeps have no labels. An unmatched track may be a tracking error or a missed
+detection in the next frame; these were not separated. Only one scene was tested, and it was
+selected for having many cones, so this is a demonstration, not a benchmark. Images with
+detections in orange, tracked boxes in green and the shift as a red arrow are in
+`results/optical_flow/`. In 10 images I looked at the green boxes sat on cones.
+
+Not done: the extra-credit item (homography).
 
 ## 5. Reproduce
 
@@ -164,6 +185,8 @@ Run from the repo root in a Python 3.12 venv (`uv pip install -r requirements.tx
     yolo detect train model=yolov8n.pt data=configs/data.yaml epochs=30 imgsz=640 batch=16 device=0 project=runs name=baseline_n
     yolo export model=<s weights>.pt format=onnx imgsz=640 opset=17
     python src/quantize_onnx.py --src <s weights>.onnx --dst <int8 output>.onnx
+    python src/list_sweeps.py
+    python src/track_flow.py
     python src/prune.py --src <s weights>.pt --dst <pruned output>.pt --amount 0.3
     python src/annotate.py --weights <weights> --source <images> --out <dir>
     python src/benchmark.py --model <weights> --label <name> --device 0 --map
