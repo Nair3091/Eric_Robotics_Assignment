@@ -92,11 +92,13 @@ CPU: Ryzen 7 6800H (no AVX-512/VNNI). GPU: RTX 3070 Ti Laptop.
 |---|---|---|---|---|---|
 | s_fp32_gpu | GPU | 7.06 | 141.6 | 0.791 | 0.541 |
 | s_fp16_gpu | GPU | 7.49 | 133.5 | 0.792 | 0.540 |
-| n_fp32_gpu | GPU | 7.17 | 139.5 | 0.750 | 0.504 |
 | s_fp32_cpu | CPU | 42.80 | 23.4 | 0.791 | 0.542 |
+| n_fp32_gpu | GPU | 7.17 | 139.5 | 0.750 | 0.504 |
 | n_fp32_cpu | CPU | 20.90 | 47.9 | 0.750 | 0.505 |
 | s_onnx_fp32_cpu | CPU | 61.62 | 16.2 | 0.793 | 0.543 |
 | s_onnx_int8_cpu_v2 | CPU | 59.69 | 16.8 | 0.782 | 0.528 |
+| s_pruned30_gpu | GPU | 7.47 | 133.8 | 0.790 | 0.541 |
+| s_pruned30_cpu | CPU | 44.75 | 22.3 | 0.790 | 0.541 |
 
 `s` = YOLOv8s, `n` = YOLOv8n. Rows without `onnx` run in PyTorch.
 
@@ -116,8 +118,11 @@ Findings:
   The YOLO output tensor joins box coordinates (0 to 640) and class scores (0 to 1), so one
   quantization scale rounded every score to zero. Excluding the detection head's decoding
   tail (24 nodes) from quantization fixed it.
-- Pruning was not attempted: unstructured pruning zeroes weights but dense kernels still run,
-  so it rarely speeds anything up without sparse kernels.
+- **Pruning (global unstructured L1, 30% of conv weights zeroed, no fine-tuning):** mAP50
+  0.791 to 0.790 and mAP50-95 unchanged at 0.541, but no speedup: 133.8 vs 141.6 FPS on GPU
+  and 22.3 vs 23.4 FPS on CPU. The zeros are stored in dense tensors, so the same
+  multiplications still run and the parameter count stays at 11.1M. A real speedup would
+  need structured pruning or sparse kernels.
 
 Not done: the extra-credit items (epipolar geometry, homography, optical flow).
 
@@ -133,6 +138,7 @@ Run from the repo root in a Python 3.12 venv (`uv pip install -r requirements.tx
     yolo detect train model=yolov8n.pt data=configs/data.yaml epochs=30 imgsz=640 batch=16 device=0 project=runs name=baseline_n
     yolo export model=<s weights>.pt format=onnx imgsz=640 opset=17
     python src/quantize_onnx.py --src <s weights>.onnx --dst <int8 output>.onnx
+    python src/prune.py --src <s weights>.pt --dst <pruned output>.pt --amount 0.3
     python src/annotate.py --weights <weights> --source <images> --out <dir>
     python src/benchmark.py --model <weights> --label <name> --device 0 --map
     python src/make_table.py
